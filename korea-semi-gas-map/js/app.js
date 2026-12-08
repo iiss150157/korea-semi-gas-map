@@ -98,8 +98,20 @@
 
   /* ── 마커: CI 배지 (로고 대신 한글 약칭) ── */
   const markers = {};
+  /* 반도체 팹 조감도(일반화된 등각 일러스트 · 특정 회사 건물 아님). 지붕 색은 고객사 색을 따른다. */
+  const FAB_SVG = '<svg viewBox="0 0 64 46" aria-hidden="true" focusable="false">' +
+    '<path d="M4 29 L32 42 L60 29 L32 16 Z" fill="#e2e8f0" stroke="#94a3b8" stroke-width="1"/>' +
+    '<path d="M14 28 L32 37 L32 27 L14 18 Z" fill="#cbd5e1"/>' +
+    '<path d="M32 37 L50 28 L50 18 L32 27 Z" fill="#94a3b8"/>' +
+    '<path d="M14 18 L32 9 L50 18 L32 27 Z" fill="var(--ci)" fill-opacity=".9"/>' +
+    '<path d="M22 17.5 L32 22.5 L42 17.5 M26 14 L36 19 M18 20 L28 25" stroke="#fff" stroke-opacity=".45" stroke-width=".8" fill="none"/>' +
+    '<rect x="41" y="1" width="4" height="10" fill="#64748b"/><ellipse cx="43" cy="1" rx="2.4" ry="1.1" fill="#334155"/>' +
+    '<rect x="20" y="4" width="3" height="8" fill="#64748b"/><ellipse cx="21.5" cy="4" rx="1.8" ry=".9" fill="#334155"/>' +
+    '<rect x="7" y="30" width="4" height="8" rx="1" fill="#475569"/>' +
+    '</svg>';
   [...D.demand, ...D.supply].forEach((x) => {
-    const html = `<div class="ci-marker ${x.kind} ${x.status_key}" style="--ci:${whoColor(x)}"><div class="ci-inner"><div class="ci-badge">${esc(whoShort(x))}</div><div class="ci-pin"></div></div></div>`;
+    const fab = x.kind === 'demand' ? `<div class="fab-illus">${FAB_SVG}</div>` : '';
+    const html = `<div class="ci-marker ${x.kind} ${x.status_key}" style="--ci:${whoColor(x)}"><div class="ci-inner">${fab}<div class="ci-badge">${esc(whoShort(x))}</div><div class="ci-pin"></div></div></div>`;
     const m = L.marker([x.lat, x.lng], { icon: L.divIcon({ className: 'ci-leaflet', html, iconSize: [0, 0], iconAnchor: [0, 0] }),
       riseOnHover: true, zIndexOffset: x.kind === 'demand' ? 500 : 800 });
     m.on('click', () => select(x.id, { fly: false }));
