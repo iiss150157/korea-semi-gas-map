@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>한국 반도체 × 산업용가스 연계맵</title>
+<meta name="claude:search" content="삼성전자·SK하이닉스 국내 반도체 팹과 산업용가스 공급사(린데, 에어프로덕츠, 에어리퀴드, 에어퍼스트, SK에어플러스)의 공급 관계를 지도 위 공급 흐름선으로 보여주는 인터랙티브 맵. 필터, 겹침 방지, 다크모드, 권역별 브리핑 패널(핵심 요약·프로젝트·공급 구도·일정·검토 포인트), 가스 시장 브리핑과 공급 매트릭스, 경영진 보고 슬라이드 모드를 제공한다. 모든 연계에 공식 발표·보도·확인 필요 근거 등급과 출처가 붙어 있다."/>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<link rel="stylesheet" href="css/style.css"/>
+</head>
+<body data-theme="light">
+<div id="app">
+  <aside id="sidebar">
+    <div class="country-select">
+      <div class="country-label"><span>고객사 선택 · 반도체 수요처</span><span class="country-ver" id="ver"></span></div>
+      <div class="filter-row" id="customerButtons"></div>
+    </div>
+
+    <h1 id="mapTitle">한국 반도체 × 산업용가스 연계맵</h1>
+    <div class="sub">삼성전자·SK하이닉스 국내 팹과 산업용가스 공급사의 공급 관계를 공개자료로 정리했습니다. 흐름선은 계약 관계의 개념도이며 배관 경로가 아닙니다.</div>
+
+    <div class="update-strip">
+      <span class="us-live"><span class="us-dot"></span><b>데이터 기준일</b> <span id="asOf"></span></span>
+      <span class="us-sep">|</span><span>공개자료 리서치</span>
+      <span class="us-sep">|</span><span>근거 등급 <b>FACT</b> 공식 · <b>REPORTED</b> 보도 · <b>VERIFY</b> 확인 필요</span>
+    </div>
+
+    <div class="stats" id="statsBox"></div>
+
+    <button class="cb-entry" data-story="coldbox"><b>콜드박스 제조사 비교</b><span>사이트별 제조사 · 제조사 생산 거점 지도 · SK에어플러스 과제와 닛폰산소 협업 제안</span></button>
+
+    <div class="controls">
+      <input id="searchBox" class="search" type="search" placeholder="회사 · 사이트 · 지역 · 가스 검색"/>
+
+      <div class="filter-label">공급사</div>
+      <div class="filter-help">여러 개를 고를 수 있습니다. 선택한 공급사의 거점과 흐름만 표시합니다.</div>
+      <div class="multi-filter" id="supplierButtons"></div>
+
+      <div class="filter-label">레이어</div>
+      <div class="filter-row" id="layerButtons"></div>
+
+      <div class="filter-label">상태</div>
+      <div class="filter-row" id="statusButtons"></div>
+
+      <div class="filter-label">근거 등급</div>
+      <div class="filter-row" id="evidenceButtons"></div>
+
+      <div class="filter-label">지역 바로가기</div>
+      <div class="filter-row" id="regionButtons"></div>
+
+      <div class="filter-label">보기</div>
+      <div class="view-grid">
+        <button class="toggle-btn" id="labelBtn">데이터 레이블</button>
+        <button class="toggle-btn" id="declutterBtn">겹침 방지</button>
+        <button class="toggle-btn" id="flowBtn">공급 흐름</button>
+        <button class="toggle-btn" id="themeBtn"><span class="theme-icon">☾</span>Dark Mode</button>
+        <button class="toggle-btn wide" id="allLayerBtn">전체 레이어</button>
+        <button class="toggle-btn wide pres-start" id="presBtn">▶ 경영진 보고 모드</button>
+        <button class="toggle-btn wide" id="resetBtn">전체 초기화</button>
+      </div>
+    </div>
+
+    <div id="selectionBox"></div>
+    <div id="detailBox" class="detail"></div>
+
+    <div class="section-title">표시 항목 <span class="filter-help" id="listCount"></span></div>
+    <div id="itemList"></div>
+
+    <div class="note" style="margin-top:14px">
+      <b>읽는 법</b><br/>
+      좌표는 캠퍼스·산단·도시 단위 근사치입니다(상세의 좌표 근거 참고). CAPA·계약금액이 공개되지 않은 항목은 <b>자료 미등록</b>으로 표시했습니다. 빈 칸은 "공급 안 함"이 아니라 "공개자료 없음"입니다.
+    </div>
+    <div class="warning">
+      <b>범위</b><br/><span id="scopeText"></span><br/>보고에 인용하기 전에 원문 출처를 다시 확인하세요.
+    </div>
+  </aside>
+
+  <main id="mapWrap">
+    <div id="map"></div>
+
+    <nav id="storyBar" class="story-bar"></nav>
+
+    <section id="storyPanel" class="story-panel hidden" aria-live="polite"></section>
+
+    <div id="legend" class="legend"></div>
+
+    <div id="flowCard" class="flow-card hidden"></div>
+
+    <div id="infoCard" class="info-card hidden" aria-live="polite"></div>
+  </main>
+</div>
+
+<!-- 경영진 보고 모드 -->
+<div id="pres" class="pres-layer hidden">
+  <div class="pres-top" id="presTopBox">
+    <span class="pres-pos" id="presPos"></span>
+    <button class="pres-x" id="presClose">종료 ✕</button>
+  </div>
+  <div class="pres-headline" id="presHead"></div>
+  <div class="pres-spacer"></div>
+  <div class="pres-map-legend" id="presLegend"></div>
+  <div class="pres-rail" id="presRail"></div>
+  <div class="pres-nav" id="presNavBox">
+    <button class="pres-nav-btn" id="presPrev">◀</button>
+    <div class="pres-progress" id="presDots"></div>
+    <button class="pres-nav-btn" id="presNext">▶</button>
+    <button class="pres-flow on" id="presFlow">공급 흐름</button>
+    <button class="pres-flow pres-label-btn on" id="presLabel">업체명 표시</button>
+  </div>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="data/kr-provinces.js"></script>
+<script src="data/kr-data.js"></script>
+<script src="data/kr-coldbox.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
