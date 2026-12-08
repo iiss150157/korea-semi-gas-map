@@ -96,6 +96,40 @@
     map.getContainer().classList.toggle('zoom-detail', z >= 12);
   }
 
+  /* ── 시·군·구 경계 채우기: 팹이 있는 행정구역을 회사 색 팹 패턴으로 채움 (멀리서도 회사 영향력 확인) ── */
+  const pointIn = (pt, ring) => { let c = false; for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) { const [xi, yi] = ring[i], [xj, yj] = ring[j]; if (((yi > pt[1]) !== (yj > pt[1])) && (pt[0] < (xj - xi) * (pt[1] - yi) / (yj - yi) + xi)) c = !c; } return c; };
+  const featIn = (pt, f) => { const g = f.geometry; const polys = g.type === 'Polygon' ? [g.coordinates] : g.coordinates; return polys.some((p) => pointIn(pt, p[0]) && !p.slice(1).some((h) => pointIn(pt, h))); };
+  const muniOwners = {};
+  if (window.KR_MUNI) {
+    window.KR_MUNI.features.forEach((f) => {
+      const owners = [...new Set(D.demand.filter((x) => featIn([x.lng, x.lat], f)).map((x) => x.customer))];
+      if (owners.length) muniOwners[f.properties.code] = owners;
+    });
+  }
+  const bldg = (c) => `<path d="M4 15 L10 18 L16 15 L10 12 Z" fill="${c}"/><path d="M4 15 L10 18 L10 24 L4 21 Z" fill="${c}" fill-opacity=".7"/><path d="M10 18 L16 15 L16 21 L10 24 Z" fill="${c}" fill-opacity=".5"/>`;
+  const patDefs = ['samsung', 'skhynix'].map((k) => `<pattern id="pat-${k}" width="28" height="28" patternUnits="userSpaceOnUse">` +
+    `<rect width="28" height="28" fill="${D.customers[k].color}" fill-opacity=".16"/>${bldg(D.customers[k].color)}` +
+    `<g transform="translate(14 14)">${bldg(D.customers[k].color)}</g></pattern>`).join('') +
+    `<pattern id="pat-both" width="18" height="18" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">` +
+    `<rect width="9" height="18" fill="${D.customers.samsung.color}" fill-opacity=".45"/><rect x="9" width="9" height="18" fill="${D.customers.skhynix.color}" fill-opacity=".45"/></pattern>`;
+  const patSvg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  patSvg.setAttribute('width', '0'); patSvg.setAttribute('height', '0');
+  patSvg.style.cssText = 'position:absolute;width:0;height:0;overflow:hidden';
+  patSvg.innerHTML = `<defs>${patDefs}</defs>`;
+  document.body.appendChild(patSvg);
+  const muniName = (f) => f.properties.name;
+  if (window.KR_MUNI) {
+    L.geoJSON(window.KR_MUNI, { pane: 'prov', interactive: true, style: (f) => {
+      const o = muniOwners[f.properties.code];
+      if (!o) return { color: '#b9bec4', weight: .5, opacity: .7, fill: false, interactive: false };
+      const fill = o.length > 1 ? 'url(#pat-both)' : `url(#pat-${o[0]})`;
+      return { color: '#334155', weight: 1, opacity: .85, fillColor: fill, fillOpacity: 1 };
+    }, onEachFeature: (f, layer) => {
+      const o = muniOwners[f.properties.code];
+      if (o) layer.bindTooltip(`${muniName(f)} · ${o.map((k) => D.customers[k].name).join(' + ')}`, { sticky: true });
+    } }).addTo(map);
+  }
+
   /* ── 마커: CI 배지 (로고 대신 한글 약칭) ── */
   const markers = {};
   /* 반도체 팹 조감도(일반화된 등각 일러스트 · 특정 회사 건물 아님). 지붕 색은 고객사 색을 따른다. */
