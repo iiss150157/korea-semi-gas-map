@@ -1015,6 +1015,32 @@
       icon: L.divIcon({ className: 'pres-region-wrap', iconSize: [0, 0], html: `<div class="pres-region-tag">${esc(STORIES[k].label)}</div>` }) });
   });
 
+  /* ── 지역 위성 사진 카드: 두 회사 수요처를 한 장에 좌우로 나눠 표시 (개략 위치 · 경계선은 디자인 장치) ── */
+  const SAT_URL = (z, x, y) => `https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${z}/${y}/${x}`;
+  function satCard(aId, bId, zoom, labA, labB) {
+    const a = byId[aId], b = byId[bId];
+    const lat = (a.lat + b.lat) / 2, lng = (a.lng + b.lng) / 2;
+    const n = 2 ** zoom, latR = lat * Math.PI / 180;
+    const xf = (lng + 180) / 360 * n;
+    const yf = (1 - Math.log(Math.tan(latR) + 1 / Math.cos(latR)) / Math.PI) / 2 * n;
+    const tx = Math.floor(xf), ty = Math.floor(yf), fx = (xf - tx) * 256, fy = (yf - ty) * 256;
+    const W = 280, H = 170; let imgs = '';
+    for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) {
+      const l = W / 2 - fx + dx * 256, t = H / 2 - fy + dy * 256;
+      if (l >= W || l + 256 <= 0 || t >= H || t + 256 <= 0) continue;
+      imgs += `<img src="${SAT_URL(zoom, tx + dx, ty + dy)}" alt="" draggable="false" loading="lazy" style="left:${l}px;top:${t}px"/>`;
+    }
+    const html = `<div class="sat-card" style="width:${W}px;height:${H}px">${imgs}<div class="sat-divider"></div>` +
+      `<div class="sat-half sat-l">${esc(labA)}</div><div class="sat-half sat-r">${esc(labB)}</div>` +
+      `<div class="sat-caption">개략 위치 · 사진: Esri World Imagery</div></div>`;
+    return L.marker([lat, lng], { interactive: false, keyboard: false, zIndexOffset: 1800,
+      icon: L.divIcon({ className: 'pres-region-wrap', iconSize: [0, 0], html }) });
+  }
+  const SAT_CARDS = [
+    satCard('S8', 'H6', 13, '삼성 · 메모리 팹 2기', 'SK하이닉스 · 신규 팹 2기'),
+    satCard('S7', 'H5', 11, '삼성 · 시스템반도체', 'SK하이닉스 · 클러스터 1기')
+  ];
+
   let pi = 0;
   function presFly(s) {
     const r = D.regions[s.region];
@@ -1038,7 +1064,7 @@
     $('presDots').innerHTML = SLIDES.map((_, j) => `<span class="pres-dot ${j === pi ? 'on' : ''}" data-slide="${j}" title="${esc(SLIDES[j].kicker)}"></span>`).join('');
     renderRail(s);
     const showTags = s.region === 'all' || s.region === 'capital';
-    REGION_TAGS.forEach((m) => { if (showTags) m.addTo(regionTagLayer); else regionTagLayer.removeLayer(m); });
+    [...REGION_TAGS, ...SAT_CARDS].forEach((m) => { if (showTags) m.addTo(regionTagLayer); else regionTagLayer.removeLayer(m); });
     presFly(s);
     render();
   }
