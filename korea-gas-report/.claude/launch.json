@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "korea-gas-report",
+      "runtimeExecutable": "powershell",
+      "runtimeArgs": ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "C:\\Users\\00391\\Desktop\\웹구축\\korea-gas-report\\serve.ps1", "-Port", "8766", "-NoBrowser"],
+      "port": 8766
+    }
+  ]
+}
