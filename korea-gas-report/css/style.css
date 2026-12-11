@@ -939,3 +939,18 @@ body.ov-callout .ci-marker.demand { display: none; }
 .story-head:has(.sp-supchips) > div:first-child { flex: 1 1 auto; min-width: 0; }
 .story-head:has(.sp-supchips) .story-eyebrow { white-space: nowrap; }
 .sp-supchips { flex: 0 1 auto; max-width: 48%; }
+
+/* ── 모바일 대응 (휴대폰·좁은 화면): 지도를 위, 사이드바를 아래로 쌓음 ── */
+@media (max-width: 760px) {
+  body { overflow: auto; }
+  #app { flex-direction: column; height: auto; min-height: calc(100vh - var(--steps-h)); }
+  #mapWrap { order: -1; flex: none; width: 100%; height: 62vh; min-height: 360px; }
+  #sidebar { order: 0; width: 100%; min-width: 0; max-width: none; height: auto; overflow: visible; border-right: 0; border-top: 1px solid var(--line); padding: 12px 12px 28px; }
+  .story-bar { top: 8px; max-width: calc(100% - 16px); font-size: 11px; }
+  .story-panel { top: auto; bottom: 8px; left: 8px; right: 8px; width: auto; max-width: none; max-height: 48%; }
+  .info-card { top: 56px; left: 8px; right: 8px; width: auto; max-width: none; max-height: calc(100% - 64px); }
+  .flow-card { left: 8px; right: 8px; bottom: 8px; width: auto; max-width: none; }
+  .legend { display: none; }
+  #map .leaflet-control-attribution { font-size: 9px; }
+  #map .leaflet-control-scale { display: none; }
+}

@@ -1136,26 +1136,32 @@
     if (!ids) return null;
     return L.latLngBounds(ids.map((id) => [byId[id].lat, byId[id].lng]));
   }
+  /* 좁은 화면에서 패딩이 지도 폭을 넘으면 NaN 좌표가 되므로 지도 크기의 일부로 제한 */
+  function fitPad(tl, br) {
+    const z = map.getSize();
+    const cap = (p) => [Math.min(p[0], Math.floor(z.x * 0.35)), Math.min(p[1], Math.floor(z.y * 0.3))];
+    return { paddingTopLeft: cap(tl), paddingBottomRight: cap(br) };
+  }
   function fitStory() {
     const st = STORIES[S.story]; if (!st) return;
     if (st.cb && S.world) { worldFly(); return; }
     if (st.cb && S.maker) { cbFly(); return; }
     if (st.cb) { /* 제조사 미선택: 콜드박스 정보가 있는 반도체 현장 전체 */
       const ids = [...withLinks(Object.keys(CB.sites))].filter((id) => byId[id] && byId[id].kind === 'demand');
-      map.flyToBounds(L.latLngBounds(ids.map((id) => [byId[id].lat, byId[id].lng])), { paddingTopLeft: [80, 110], paddingBottomRight: [560, 70], maxZoom: 10, duration: .8 });
+      map.flyToBounds(L.latLngBounds(ids.map((id) => [byId[id].lat, byId[id].lng])), { ...fitPad([80, 110], [560, 70]), maxZoom: 10, duration: .8 });
       return;
     }
     const b = storyBounds(st); const r = D.regions[st.region];
-    if (b && st.sites.length <= 5) map.flyToBounds(b, { paddingTopLeft: [250, 110], paddingBottomRight: [540, 90], maxZoom: r.zoom, duration: .8 });
+    if (b && st.sites.length <= 5) map.flyToBounds(b, { ...fitPad([250, 110], [540, 90]), maxZoom: r.zoom, duration: .8 });
     else if (S.story === 'overview') { /* 전국 개요: 남한 전체를 가운데에, 이름표·사진은 좌우로 */
       const pr = storyPanel.classList.contains('hidden') ? 0 : 450;
-      map.flyToBounds([[34.45, 126.1], [38.3, 129.5]], { paddingTopLeft: [30, 60], paddingBottomRight: [pr, 30], duration: .8 }); /* 남한을 패널 왼쪽 빈 공간 가운데에 */
+      map.flyToBounds([[34.45, 126.1], [38.3, 129.5]], { ...fitPad([30, 60], [pr, 30]), duration: .8 }); /* 남한을 패널 왼쪽 빈 공간 가운데에 */
     }
     else if (false && S.story === 'overview' && byId.S3) { /* 전국 개요: 삼성 평택캠퍼스를 브리핑 패널 왼쪽 화면 가운데에 */
       const z = 10, pad = storyPanel.classList.contains('hidden') ? 0 : 270;
       map.flyTo(map.unproject(map.project([byId.S3.lat, byId.S3.lng], z).add([pad, 0]), z), z, { duration: .8 });
     }
-    else if (st.region === 'all') map.flyToBounds(allBounds(), { paddingTopLeft: [40, 80], paddingBottomRight: [540, 40], duration: .8 });
+    else if (st.region === 'all') map.flyToBounds(allBounds(), { ...fitPad([40, 80], [540, 40]), duration: .8 });
     else map.flyTo(r.center, r.zoom, { duration: .8 });
   }
   function openStory(key, keepMaker) {
