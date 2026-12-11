@@ -419,6 +419,14 @@
     }).join('') || '<div class="detail empty">조건에 맞는 항목이 없습니다.</div>';
   }
 
+  // 현장 대표 사진 (data/kr-photos.js, 공식 뉴스룸·보도자료 출처 표기)
+  function photoHtml(id) {
+    const p = window.KR_PHOTOS && window.KR_PHOTOS[id];
+    if (!p || !p.src) return '';
+    return `<figure class="site-photo"><img src="${p.src}" alt="${esc(p.kind || '현장 사진')}" loading="lazy"/>
+      <figcaption><b>${esc(p.kind || '현장 사진')}</b> · ${esc(p.credit || '출처 미상')} ${evBadge(p.evidence)}${p.url ? ` <a href="${esc(p.url)}" target="_blank" rel="noopener">원문</a>` : ''}</figcaption></figure>`;
+  }
+
   function srcLink(u) { return u ? `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(u.replace(/^https?:\/\//, '').slice(0, 70))}${u.length > 78 ? '…' : ''}</a>` : '<span class="missing">출처 없음</span>'; }
 
   function renderDetail() {
@@ -449,6 +457,7 @@
       ? `<div class="missing">${noLinkText(x)} — 공개자료로 확인된 공급 연계 없음</div>`
       : '<div style="color:var(--muted)">공개자료로 확인된 반도체 공급 연계 없음</div>';
     box.innerHTML = `<h3>${esc(x.name)}</h3>${stBadge(x)} ${evBadge(x.evidence)}
+      ${photoHtml(x.id)}
       <div class="kv">${rows.map(([k, val]) => `<div>${k}</div><div>${val}</div>`).join('')}<div>좌표 근거</div><div>${esc(x.coord_basis)}</div></div>
       ${x.notes ? `<div>${esc(x.notes)}</div>` : ''}
       <div class="src">출처: ${srcLink(x.source)}</div>

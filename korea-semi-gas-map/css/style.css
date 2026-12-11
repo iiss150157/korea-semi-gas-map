@@ -84,6 +84,9 @@ body[data-theme="dark"] .toggle-btn.supplier.active { background: #0b8a60; borde
 .kv { display: grid; grid-template-columns: 74px 1fr; gap: 3px 10px; margin: 8px 0; }
 .kv > div:nth-child(odd) { color: var(--muted); }
 .src { font-size: 11px; color: var(--muted); margin-top: 6px; word-break: break-all; }
+.site-photo { margin: 8px 0; }
+.site-photo img { display: block; width: 100%; height: auto; border-radius: 8px; border: 1px solid var(--line); }
+.site-photo figcaption { font-size: 11px; color: var(--muted); margin-top: 4px; line-height: 1.4; }
 .rel { margin-top: 9px; display: grid; gap: 5px; }
 .rel-item { text-align: left; border-radius: 8px; padding: 6px 9px; font-size: 11.5px; }
 .missing { color: #b45309; font-style: italic; }
