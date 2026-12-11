@@ -142,6 +142,10 @@ body[data-theme="dark"] .leaflet-control-zoom a { background: #0d1925; color: #d
 .ci-inner:hover { transform: translateX(-50%) scale(calc(var(--ci-scale) * 1.15)); filter: drop-shadow(0 5px 8px rgba(15,23,42,.38)); }
 .ci-badge { position: relative; min-width: 42px; height: 24px; padding: 0 7px; display: flex; align-items: center; justify-content: center; gap: 4px; white-space: nowrap; background: #fff; border: 1.5px solid var(--ci, #7a4dd8); border-radius: 7px; font-size: 11px; font-weight: 850; letter-spacing: -.02em; color: var(--ci, #7a4dd8); box-shadow: 0 1px 4px rgba(15,23,42,.12); z-index: 1; }
 .ci-pin { position: absolute; left: 50%; bottom: 2px; width: 8px; height: 8px; background: #fff; border-right: 1.5px solid var(--ci, #7a4dd8); border-bottom: 1.5px solid var(--ci, #7a4dd8); transform: translateX(-50%) rotate(45deg); border-radius: 0 0 2px; }
+.fab-illus { position: absolute; left: 50%; bottom: 30px; width: 46px; height: 33px; transform: translateX(-50%); pointer-events: none; z-index: 0; }
+.fab-illus svg { width: 100%; height: 100%; display: block; overflow: visible; }
+.ci-marker.planned .fab-illus, .ci-marker.construction .fab-illus { opacity: .6; }
+.ci-marker.planned .fab-illus svg { filter: saturate(.4); }
 .ci-marker.supply .ci-badge { border-width: 1px; border-color: #cbd5e1; border-radius: 6px; height: 22px; font-size: 10.5px; }
 .ci-marker.supply .ci-badge::before { content: ""; width: 7px; height: 7px; border-radius: 2px; background: var(--ci); }
 .ci-marker.supply .ci-pin { border-color: #cbd5e1; border-width: 0 1px 1px 0; }
@@ -429,6 +433,12 @@ body.pres-mode .leaflet-bottom.leaflet-left .leaflet-control { float: right; cle
 .pml-r { display: flex; align-items: center; gap: 8px; }
 .pml-d { width: 12px; height: 12px; border-radius: 50%; flex: 0 0 auto; border: 2px solid var(--c); background: color-mix(in srgb, var(--c) 26%, transparent); }
 .pres-region-wrap { background: transparent !important; border: 0 !important; }
+.sat-card { position: absolute; transform: translate(-50%, -50%); overflow: hidden; border-radius: 8px; border: 1px solid #3f86b8; box-shadow: 0 4px 14px rgba(0,0,0,.45); background: #0b1620; }
+.sat-card img { position: absolute; width: 256px; height: 256px; pointer-events: none; }
+.sat-divider { position: absolute; left: 50%; top: 0; bottom: 0; border-left: 1.5px dashed rgba(255,255,255,.85); }
+.sat-half { position: absolute; top: 8px; font-size: 10.5px; font-weight: 800; color: #fff; background: rgba(6,20,32,.85); padding: 3px 7px; border-radius: 4px; white-space: nowrap; }
+.sat-l { left: 8px; } .sat-r { right: 8px; }
+.sat-caption { position: absolute; left: 0; right: 0; bottom: 0; font-size: 9.5px; color: #e2e8f0; background: rgba(6,20,32,.75); padding: 2px 6px; text-align: center; }
 .pres-region-tag { font-size: clamp(11px, 1.4vh, 14px); font-weight: 800; letter-spacing: 1px; color: #7fd4ff; background: rgba(6,20,32,.9); border: 1px solid #3f86b8; border-radius: 6px; padding: 4px 11px; white-space: nowrap; box-shadow: 0 3px 12px rgba(0,0,0,.4); position: absolute; transform: translate(-50%, -50%); }
 body.pres-compact .pres-bul li:nth-child(n+4) { display: none; }
 body.pres-ultra .pres-bul { display: none; }

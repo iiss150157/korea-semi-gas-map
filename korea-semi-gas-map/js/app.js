@@ -96,10 +96,56 @@
     map.getContainer().classList.toggle('zoom-detail', z >= 12);
   }
 
+  /* ── 시·군·구 경계 채우기: 팹이 있는 행정구역을 회사 색 팹 패턴으로 채움 (멀리서도 회사 영향력 확인) ── */
+  const pointIn = (pt, ring) => { let c = false; for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) { const [xi, yi] = ring[i], [xj, yj] = ring[j]; if (((yi > pt[1]) !== (yj > pt[1])) && (pt[0] < (xj - xi) * (pt[1] - yi) / (yj - yi) + xi)) c = !c; } return c; };
+  const featIn = (pt, f) => { const g = f.geometry; const polys = g.type === 'Polygon' ? [g.coordinates] : g.coordinates; return polys.some((p) => pointIn(pt, p[0]) && !p.slice(1).some((h) => pointIn(pt, h))); };
+  const muniOwners = {};
+  if (window.KR_MUNI) {
+    window.KR_MUNI.features.forEach((f) => {
+      const owners = [...new Set(D.demand.filter((x) => featIn([x.lng, x.lat], f)).map((x) => x.customer))];
+      if (owners.length) muniOwners[f.properties.code] = owners;
+    });
+  }
+  const bldg = (c) => `<path d="M4 15 L10 18 L16 15 L10 12 Z" fill="${c}"/><path d="M4 15 L10 18 L10 24 L4 21 Z" fill="${c}" fill-opacity=".7"/><path d="M10 18 L16 15 L16 21 L10 24 Z" fill="${c}" fill-opacity=".5"/>`;
+  const patDefs = ['samsung', 'skhynix'].map((k) => `<pattern id="pat-${k}" width="28" height="28" patternUnits="userSpaceOnUse">` +
+    `<rect width="28" height="28" fill="${D.customers[k].color}" fill-opacity=".16"/>${bldg(D.customers[k].color)}` +
+    `<g transform="translate(14 14)">${bldg(D.customers[k].color)}</g></pattern>`).join('') +
+    `<pattern id="pat-both" width="18" height="18" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">` +
+    `<rect width="9" height="18" fill="${D.customers.samsung.color}" fill-opacity=".45"/><rect x="9" width="9" height="18" fill="${D.customers.skhynix.color}" fill-opacity=".45"/></pattern>`;
+  const patSvg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  patSvg.setAttribute('width', '0'); patSvg.setAttribute('height', '0');
+  patSvg.style.cssText = 'position:absolute;width:0;height:0;overflow:hidden';
+  patSvg.innerHTML = `<defs>${patDefs}</defs>`;
+  document.body.appendChild(patSvg);
+  const muniName = (f) => f.properties.name;
+  if (window.KR_MUNI) {
+    L.geoJSON(window.KR_MUNI, { pane: 'prov', interactive: true, style: (f) => {
+      const o = muniOwners[f.properties.code];
+      if (!o) return { color: '#b9bec4', weight: .5, opacity: .7, fill: false, interactive: false };
+      const fill = o.length > 1 ? 'url(#pat-both)' : `url(#pat-${o[0]})`;
+      return { color: '#334155', weight: 1, opacity: .85, fillColor: fill, fillOpacity: 1 };
+    }, onEachFeature: (f, layer) => {
+      const o = muniOwners[f.properties.code];
+      if (o) layer.bindTooltip(`${muniName(f)} · ${o.map((k) => D.customers[k].name).join(' + ')}`, { sticky: true });
+    } }).addTo(map);
+  }
+
   /* ── 마커: CI 배지 (로고 대신 한글 약칭) ── */
   const markers = {};
+  /* 반도체 팹 조감도(일반화된 등각 일러스트 · 특정 회사 건물 아님). 지붕 색은 고객사 색을 따른다. */
+  const FAB_SVG = '<svg viewBox="0 0 64 46" aria-hidden="true" focusable="false">' +
+    '<path d="M4 29 L32 42 L60 29 L32 16 Z" fill="#e2e8f0" stroke="#94a3b8" stroke-width="1"/>' +
+    '<path d="M14 28 L32 37 L32 27 L14 18 Z" fill="#cbd5e1"/>' +
+    '<path d="M32 37 L50 28 L50 18 L32 27 Z" fill="#94a3b8"/>' +
+    '<path d="M14 18 L32 9 L50 18 L32 27 Z" fill="var(--ci)" fill-opacity=".9"/>' +
+    '<path d="M22 17.5 L32 22.5 L42 17.5 M26 14 L36 19 M18 20 L28 25" stroke="#fff" stroke-opacity=".45" stroke-width=".8" fill="none"/>' +
+    '<rect x="41" y="1" width="4" height="10" fill="#64748b"/><ellipse cx="43" cy="1" rx="2.4" ry="1.1" fill="#334155"/>' +
+    '<rect x="20" y="4" width="3" height="8" fill="#64748b"/><ellipse cx="21.5" cy="4" rx="1.8" ry=".9" fill="#334155"/>' +
+    '<rect x="7" y="30" width="4" height="8" rx="1" fill="#475569"/>' +
+    '</svg>';
   [...D.demand, ...D.supply].forEach((x) => {
-    const html = `<div class="ci-marker ${x.kind} ${x.status_key}" style="--ci:${whoColor(x)}"><div class="ci-inner"><div class="ci-badge">${esc(whoShort(x))}</div><div class="ci-pin"></div></div></div>`;
+    const fab = x.kind === 'demand' ? `<div class="fab-illus">${FAB_SVG}</div>` : '';
+    const html = `<div class="ci-marker ${x.kind} ${x.status_key}" style="--ci:${whoColor(x)}"><div class="ci-inner">${fab}<div class="ci-badge">${esc(whoShort(x))}</div><div class="ci-pin"></div></div></div>`;
     const m = L.marker([x.lat, x.lng], { icon: L.divIcon({ className: 'ci-leaflet', html, iconSize: [0, 0], iconAnchor: [0, 0] }),
       riseOnHover: true, zIndexOffset: x.kind === 'demand' ? 500 : 800 });
     m.on('click', () => select(x.id, { fly: false }));
@@ -1003,6 +1049,32 @@
       icon: L.divIcon({ className: 'pres-region-wrap', iconSize: [0, 0], html: `<div class="pres-region-tag">${esc(STORIES[k].label)}</div>` }) });
   });
 
+  /* ── 지역 위성 사진 카드: 두 회사 수요처를 한 장에 좌우로 나눠 표시 (개략 위치 · 경계선은 디자인 장치) ── */
+  const SAT_URL = (z, x, y) => `https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${z}/${y}/${x}`;
+  function satCard(aId, bId, zoom, labA, labB) {
+    const a = byId[aId], b = byId[bId];
+    const lat = (a.lat + b.lat) / 2, lng = (a.lng + b.lng) / 2;
+    const n = 2 ** zoom, latR = lat * Math.PI / 180;
+    const xf = (lng + 180) / 360 * n;
+    const yf = (1 - Math.log(Math.tan(latR) + 1 / Math.cos(latR)) / Math.PI) / 2 * n;
+    const tx = Math.floor(xf), ty = Math.floor(yf), fx = (xf - tx) * 256, fy = (yf - ty) * 256;
+    const W = 280, H = 170; let imgs = '';
+    for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) {
+      const l = W / 2 - fx + dx * 256, t = H / 2 - fy + dy * 256;
+      if (l >= W || l + 256 <= 0 || t >= H || t + 256 <= 0) continue;
+      imgs += `<img src="${SAT_URL(zoom, tx + dx, ty + dy)}" alt="" draggable="false" loading="lazy" style="left:${l}px;top:${t}px"/>`;
+    }
+    const html = `<div class="sat-card" style="width:${W}px;height:${H}px">${imgs}<div class="sat-divider"></div>` +
+      `<div class="sat-half sat-l">${esc(labA)}</div><div class="sat-half sat-r">${esc(labB)}</div>` +
+      `<div class="sat-caption">개략 위치 · 사진: Esri World Imagery</div></div>`;
+    return L.marker([lat, lng], { interactive: false, keyboard: false, zIndexOffset: 1800,
+      icon: L.divIcon({ className: 'pres-region-wrap', iconSize: [0, 0], html }) });
+  }
+  const SAT_CARDS = [
+    satCard('S8', 'H6', 13, '삼성 · 메모리 팹 2기', 'SK하이닉스 · 신규 팹 2기'),
+    satCard('S7', 'H5', 11, '삼성 · 시스템반도체', 'SK하이닉스 · 클러스터 1기')
+  ];
+
   let pi = 0;
   function presFly(s) {
     const r = D.regions[s.region];
@@ -1026,7 +1098,7 @@
     $('presDots').innerHTML = SLIDES.map((_, j) => `<span class="pres-dot ${j === pi ? 'on' : ''}" data-slide="${j}" title="${esc(SLIDES[j].kicker)}"></span>`).join('');
     renderRail(s);
     const showTags = s.region === 'all' || s.region === 'capital';
-    REGION_TAGS.forEach((m) => { if (showTags) m.addTo(regionTagLayer); else regionTagLayer.removeLayer(m); });
+    [...REGION_TAGS, ...SAT_CARDS].forEach((m) => { if (showTags) m.addTo(regionTagLayer); else regionTagLayer.removeLayer(m); });
     presFly(s);
     render();
   }
