@@ -1,4 +1,4 @@
-name: Deploy static site to GitHub Pages
+name: Deploy static sites to GitHub Pages
 
 on:
   push:
@@ -25,10 +25,18 @@ jobs:
 
       - uses: actions/configure-pages@v5
 
-      # 사이트 파일은 korea-semi-gas-map/ 하위 폴더에 있으므로 그 폴더만 업로드합니다.
+      # 배포 폴더 구성
+      #   /            → 반도체 × 산업용가스 연계맵 (korea-semi-gas-map/)
+      #   /report/     → 한국 산업용가스 시장 보고 대시보드 (korea-gas-report/)
+      - name: Stage site
+        run: |
+          mkdir -p _site/report
+          cp -r korea-semi-gas-map/. _site/
+          cp -r korea-gas-report/. _site/report/
+
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: korea-semi-gas-map
+          path: _site
 
       - id: deployment
         uses: actions/deploy-pages@v4
