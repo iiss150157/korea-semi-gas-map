@@ -862,3 +862,80 @@ body[data-theme="dark"] .photo-card { background: #13202d; }
 body[data-theme="dark"] .pc-title { color: #e6eef6; }
 body[data-theme="dark"] .pc-meta, body[data-theme="dark"] .pc-x { color: #a9bccd; }
 body[data-theme="dark"] .pc-empty { background: #1b2c3c; color: #a9bccd; }
+
+/* 사내 구매전략 자료 (INTERNAL) */
+.sp-intel { border-color: rgba(123,77,201,.45); background: rgba(123,77,201,.06); }
+.sp-intel .sp-box-t { color: #6a3fb5; }
+.sp-intel ul { margin: 0; padding-left: 18px; font-size: 13px; line-height: 1.65; }
+.sp-intel-src { margin-top: 8px; font-size: 11px; color: var(--muted); }
+.project-card .pc-intel { color: #6a3fb5; font-size: 11.5px; }
+.pt-zone-wrap { background: none; border: 0; }
+.pt-zone { position: absolute; transform: translate(-7px, -7px); display: flex; flex-direction: column; padding-left: 20px; white-space: nowrap; cursor: pointer; }
+.pt-zone i { position: absolute; left: 0; top: 0; width: 14px; height: 14px; background: #7b4dc9; border: 2px solid #fff; transform: rotate(45deg); box-shadow: 0 1px 4px rgba(0,0,0,.35); }
+.pt-zone b { font-size: 12px; color: #4b2a8a; background: rgba(255,255,255,.92); padding: 1px 6px; border-radius: 4px; }
+.pt-zone small { font-size: 10.5px; color: #6a3fb5; background: rgba(255,255,255,.85); padding: 0 6px; border-radius: 4px; margin-top: 1px; }
+.pt-table td, .pt-table th { padding: 5px 4px; border-bottom: 1px solid var(--line); }
+.pt-table td.r { text-align: right; }
+.pt-ul { margin: 6px 0 0; padding-left: 18px; font-size: 12.5px; line-height: 1.6; }
+.pt-table td, .pt-table th { text-align: left; }
+
+/* 시장 지도 단계에서 숨긴 보고 영역이 지도 아래 흰 공간을 만들지 않게 */
+.report.hidden { display: none; }
+body:not(.report-on) { overflow: hidden; }
+
+/* 해외 생산거점 화면에서는 국내 지도용 요약·검색 숨김 */
+body.world-on .update-strip, body.world-on #statsBox, body.world-on .cb-entry, body.world-on #searchBox { display: none; }
+
+/* 해외 생산거점 상세 사진 */
+.cbd-photo { margin: 12px 0 4px; }
+.cbd-photo img { width: 100%; border-radius: 10px; display: block; }
+.cbd-photo figcaption { font-size: 11.5px; color: var(--muted); margin-top: 6px; line-height: 1.5; }
+
+/* 상단 탭 접기: 1 시장 지도만 보이고, 화살표로 2~5 펼침 */
+.steps-list:not(.open) .step-btn:not([data-step="1"]) { display: none; }
+.steps-more { display: inline-flex; align-items: center; gap: 6px; align-self: center; margin: 0 4px; height: 30px; padding: 0 10px 0 8px; border: 1px solid var(--line); border-radius: 999px; background: transparent; color: var(--muted); font-size: 12px; cursor: pointer; }
+.steps-more span { display: inline-block; font-size: 18px; line-height: 1; transition: transform .2s; }
+.steps-more em { font-style: normal; }
+.steps-more:hover { color: var(--text); border-color: var(--accent); }
+.steps-list.open .steps-more span { transform: rotate(180deg); }
+.steps-list.open .steps-more em { display: none; }
+.steps-more:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.steps-more { width: 30px; padding: 0; justify-content: center; }
+
+/* 팹 위치 라벨 크게 */
+body:not(.pres-mode) #map .map-data-label.label-site { font-size: 13.5px; font-weight: 600; line-height: 24px; padding: 0 10px; border-radius: 6px; box-shadow: 0 1px 4px rgba(15,23,42,.10); }
+body:not(.pres-mode) #map .map-data-label.label-site .label-content { gap: 7px; }
+
+/* 삼성·하이닉스 팹 배지 1.3배 */
+.ci-marker.demand { --ci-scale: calc(var(--ci-zoom-scale) * 1.3); }
+
+/* 전국 개요: 팹 원 + 지시선 + 오른쪽 이름표·사진 */
+body.ov-callout .ci-marker.demand { display: none; }
+.ov-callouts { position: absolute; inset: 0; z-index: 640; pointer-events: none; }
+.ov-svg { position: absolute; left: 0; top: 0; overflow: visible; }
+.ov-line { fill: none; stroke: #1f2937; stroke-width: 2; stroke-linejoin: round; opacity: .8; }
+.ov-line.sel { stroke: var(--hi, #f59e0b); stroke-width: 3; opacity: 1; }
+.ov-dot { fill: #fff; stroke: #1f2937; stroke-width: 2.5; pointer-events: auto; cursor: pointer; }
+.ov-dot.sel, .ov-dot:hover { stroke: var(--hi, #f59e0b); stroke-width: 3.5; }
+.ov-label { position: absolute; pointer-events: auto; display: inline-flex; align-items: center; gap: 7px; height: 30px; padding: 0 12px; white-space: nowrap; background: #fff; color: #1f2937; border: 1px solid #d5dde7; border-radius: 7px; font-size: 14px; font-weight: 650; box-shadow: 0 2px 6px rgba(15,23,42,.12); cursor: pointer; }
+.ov-label:hover, .ov-label.sel { border-color: var(--hi, #f59e0b); box-shadow: 0 0 0 2px var(--hi, #f59e0b); }
+.ov-photo { position: absolute; pointer-events: auto; width: 150px; height: 84px; padding: 0; border: 2px solid #1f2937; border-radius: 6px; overflow: hidden; background: #fff; cursor: pointer; box-shadow: 0 3px 10px rgba(15,23,42,.18); }
+.ov-photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.ov-photo:hover, .ov-photo.sel { border-color: var(--hi, #f59e0b); }
+.ov-halo { fill: rgba(255,255,255,.55); stroke: #64748b; stroke-width: 1.2; stroke-dasharray: 3 3; }
+
+/* 전국 개요: 선택한 캠퍼스 강조색 (하이닉스 붉은 계열 · 삼성 푸른 계열 = 고객사 색) */
+.ov-line.sel { stroke: var(--c, #f59e0b); stroke-width: 3.5; opacity: 1; }
+.ov-dot.sel { stroke: var(--c, #f59e0b); stroke-width: 4; fill: color-mix(in srgb, var(--c, #f59e0b) 18%, #fff); }
+.ov-dot:hover { stroke: var(--c, #f59e0b); }
+.ov-label.sel { border-color: var(--c, #f59e0b); box-shadow: 0 0 0 2px var(--c, #f59e0b); color: var(--c, #1f2937); }
+.ov-label:hover { border-color: var(--c, #f59e0b); box-shadow: 0 0 0 2px color-mix(in srgb, var(--c, #f59e0b) 45%, transparent); }
+.ov-photo.sel, .ov-photo:hover { border-color: var(--c, #f59e0b); }
+/* 사이트 브리핑 우상단: 가스 공급사 이름 (업체 색) */
+.sp-supchips { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 6px; margin-left: auto; max-width: 52%; }
+.sp-supchips-t { width: 100%; text-align: right; font-size: 11px; color: var(--muted); }
+.sp-supchip { display: inline-flex; align-items: center; height: 28px; padding: 0 12px; border-radius: 999px; font-size: 13.5px; font-weight: 750; color: var(--sc); background: color-mix(in srgb, var(--sc) 12%, #fff); border: 1.5px solid color-mix(in srgb, var(--sc) 55%, #fff); white-space: nowrap; }
+.sp-supchip.none { --sc: #94a3b8; color: #64748b; font-weight: 600; }
+.story-head:has(.sp-supchips) > div:first-child { flex: 1 1 auto; min-width: 0; }
+.story-head:has(.sp-supchips) .story-eyebrow { white-space: nowrap; }
+.sp-supchips { flex: 0 1 auto; max-width: 48%; }

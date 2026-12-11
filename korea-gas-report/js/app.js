@@ -11,6 +11,12 @@
 
   const EV_LABEL = { FACT: '회사 공식 발표', REPORTED: '언론 보도', VERIFY: '추정·확인 필요', INTERNAL: '내부 판단 (공개자료 미확인)' };
   const CB = window.KR_COLDBOX || null;
+  const INTEL = window.KR_INTEL || null; /* 사내 구매전략 자료 (INTERNAL) */
+  if (CB && INTEL) {
+    Object.assign(CB.sites, INTEL.cbSites || {});
+    Object.entries(INTEL.bases || {}).forEach(([k, arr]) => { if (CB.makers[k]) CB.makers[k].bases.push(...arr); });
+  }
+  const intelBox = (items, title) => items && items.length ? `<div class="sp-box sp-intel"><div class="sp-box-t">${title} ${evBadge('INTERNAL')}</div><ul>${items.map((t) => `<li>${esc(t)}</li>`).join('')}</ul><div class="sp-intel-src">${esc(INTEL.source)}</div></div>` : '';
   const EV_SHORT = { FACT: '공식 발표', REPORTED: '보도', VERIFY: '확인 필요' };
   const STATUS = { operating: '운영', construction: '건설중·램프업', planned: '계획·승인' };
   const CUST_SHORT = { samsung: '삼성', skhynix: '하이닉스' };
@@ -135,6 +141,15 @@
   const storyLayer = L.layerGroup().addTo(map);
   const regionTagLayer = L.layerGroup();
   const cbLayer = L.layerGroup().addTo(map);
+  /* 평택 가스 단지 (사내 자료, INTERNAL) — 국내 지도에서만 표시 */
+  const ptLayer = L.layerGroup().addTo(map);
+  if (false && INTEL && INTEL.pyeongtaek && INTEL.pyeongtaek.zone && byId.S3) { /* 2026-12-11 지도의 평택 가스 단지(신규 부지) 표시 삭제 — 평택 브리핑 '사내 자료' 탭은 유지 */
+    const z = INTEL.pyeongtaek.zone;
+    L.polyline([[byId.S3.lat, byId.S3.lng], [z.lat, z.lng]], { renderer: storyRenderer, color: '#7b4dc9', weight: 2.5, dashArray: '6 6', opacity: .8, interactive: false }).addTo(ptLayer);
+    L.marker([z.lat, z.lng], { zIndexOffset: 900, icon: L.divIcon({ className: 'pt-zone-wrap', iconSize: [0, 0],
+      html: `<div class="pt-zone"><i></i><b>평택 가스 단지 (신규 부지)</b><small>에어퍼스트·린데·AP · 배관 1.6~2.0km · INTERNAL</small></div>` }) })
+      .on('click', () => { openStory('pyeongtaek'); showTab('사내 자료 (2023)'); }).addTo(ptLayer);
+  }
   map.on('click', () => { if (S.selected) select(null); });
 
   /* ── 관계 ── */
@@ -172,6 +187,8 @@
   }
   function visSupply(x) {
     if (!S.layers.supply) return false;
+    /* 전국 개요: 처음엔 반도체 팹만, 팹을 누르면 그 팹의 공급 거점만 표시 */
+    if (!statsAll && S.story === 'overview' && !S.pres) return false; /* 전국 개요: 공급 거점은 지도에 표시하지 않음 — 공급사는 오른쪽 패널 상단에 */
     if (isSpecialty(x) && !S.layers.specialty) return false;
     if (S.suppliers.size && !S.suppliers.has(x.supplier)) return false;
     if (!S.status.has(x.status_key) || !S.evidence.has(x.evidence) || !matchSearch(x)) return false;
@@ -198,8 +215,9 @@
   /* ── 겹침 방지: 가까운 마커를 원형으로 벌리고 실제 위치까지 점선 리더선 ── */
   function applyDeclutter(v) {
     dcLayer.clearLayers();
-    const ids = Object.keys(markers).filter((id) => v.has(id));
+    let ids = Object.keys(markers).filter((id) => v.has(id));
     ids.forEach((id) => markers[id].setLatLng(markers[id]._true));
+    if (ovOn()) ids = ids.filter((id) => byId[id].kind !== 'demand'); /* 전국 개요: 팹은 원 표시로 대체 */
     if (!S.declutter || map.getZoom() < 6) return; /* 세계 지도 축척에서는 벌리지 않음 */
     const TH = 52 * ciScale; const clusters = [];
     ids.forEach((id) => {
@@ -285,43 +303,48 @@
     });
     ids.forEach((id) => {
       const x = byId[id]; const p = map.latLngToContainerPoint(markers[id].getLatLng());
-      const bw = (textW(whoShort(x), 850, 11) + 30) * ciScale, bh = 30 * ciScale;
+      const ds = x.kind === 'demand' ? 1.3 : 1; /* 팹 배지는 1.3배 */
+      const bw = (textW(whoShort(x), 850, 11) + 30) * ciScale * ds, bh = 30 * ciScale * ds;
       info[id] = { p, bw, bh }; boxes.push({ x: p.x - bw / 2 - 2, y: p.y - bh - 1, w: bw + 4, h: bh + 2 });
     });
     const want = ids.filter((id) => {
       const x = byId[id]; const focused = hi && hi.has(id);
       if (S.pres) return S.presLabels && (focused || (!hi && z >= 9));
+      if (ovOn() && x.kind === 'demand') return false; /* 전국 개요: 팹 이름표는 오른쪽 줄 배치로 */
       const cbShow = S.story === 'coldbox' && x.kind === 'demand' && z >= 7.5 && cbMakersFor(x).length;
       return S.labels && !(hi && !focused) && (focused || cbShow || (x.kind === 'demand' ? z >= 8 : z >= 10));
     });
     const rank = (id) => (id === S.selected ? 0 : 10) + (hi && hi.has(id) ? 0 : 5) + (byId[id].kind === 'demand' ? 0 : 2);
     want.sort((a, b) => rank(a) - rank(b));
-    const px = S.pres ? 12.5 : 11.5, wt = S.pres ? 750 : 500, h = px + 9;
     want.forEach((id) => {
       const x = byId[id]; const { p, bw, bh } = info[id]; const text = siteName(x);
+      /* 팹 라벨은 크게, 서로 간격을 더 띄움 */
+      const big = !S.pres && x.kind === 'demand';
+      const px = S.pres ? 12.5 : big ? 13.5 : 11.5, wt = S.pres ? 750 : big ? 600 : 500, h = big ? 26 : px + 9, sp = big ? 8 : 4, gapX = big ? 10 : 5;
       if (p.x < 0 || p.y < 0 || p.x > size.x || p.y > size.y) return;
       /* 콜드박스 브리핑: 라벨에 콜드박스 제조사 태그(제조사 색). 제조사를 고르면 해당 현장 라벨 전체를 제조사 색으로 */
       let cbm = S.story === 'coldbox' ? cbMakersFor(x) : [];
       if (S.maker) cbm = cbm.filter((c) => c.key === S.maker);
       const tags = cbm.map((c) => { const m = CB.makers[c.key]; return { t: m.short || m.name, c: m.color }; });
-      const w = textW(text, wt, px) + 26 + tags.reduce((s, g) => s + textW(g.t, 800, 10) + 16, 0);
+      const w = textW(text, wt, px) + (big ? 34 : 26) + tags.reduce((s, g) => s + textW(g.t, 800, 10) + 16, 0);
       const solid = S.maker && tags.length ? tags[0].c : '';
-      const my = p.y - bh / 2 - h / 2, R = p.x + bw / 2 + 5, Lx = p.x - bw / 2 - 5 - w;
-      const c = [[R, my, 0], [Lx, my, 0], [p.x - w / 2, p.y + 3, 0], [p.x - w / 2, p.y - bh - 3 - h, 0]];
+      const my = p.y - bh / 2 - h / 2, R = p.x + bw / 2 + gapX, Lx = p.x - bw / 2 - gapX - w;
+      const c = [[R, my, 0], [Lx, my, 0], [p.x - w / 2, p.y + sp, 0], [p.x - w / 2, p.y - bh - sp - h, 0]];
       for (let k = 1; k <= 4; k++) {
-        const d = k * (h + 4);
+        const d = k * (h + sp);
         c.push([R, my - d, 1], [R, my + d, 1], [Lx, my - d, 1], [Lx, my + d, 1]);
       }
-      for (let k = 1; k <= 3; k++) { const e = k * 26; c.push([R + e, my - k * (h + 4), 1], [R + e, my + k * (h + 4), 1], [Lx - e, my - k * (h + 4), 1], [Lx - e, my + k * (h + 4), 1]); }
+      for (let k = 1; k <= 3; k++) { const e = k * 26; c.push([R + e, my - k * (h + sp), 1], [R + e, my + k * (h + sp), 1], [Lx - e, my - k * (h + sp), 1], [Lx - e, my + k * (h + sp), 1]); }
       let pick = null;
       for (const [cx, cy, far] of c) {
         const r = { x: cx, y: cy, w, h };
         if (r.x < 4 || r.y < 4 || r.x + w > size.x - 4 || r.y + h > size.y - 4) continue;
-        if (boxes.some((b) => overlap(r, b))) continue;
+        const rr = { x: r.x - sp / 2, y: r.y - sp / 2, w: w + sp, h: h + sp }; /* 다른 라벨과 여백 확보 */
+        if (boxes.some((b) => overlap(rr, b))) continue;
         pick = { r, far }; break;
       }
       if (!pick) return;
-      boxes.push(pick.r);
+      boxes.push({ x: pick.r.x - sp / 2, y: pick.r.y - sp / 2, w: w + sp, h: h + sp });
       const r = pick.r;
       L.marker(map.containerPointToLatLng(L.point(r.x, r.y)), { pane: 'labels', keyboard: false,
         icon: L.divIcon({ className: 'map-label-wrap', iconSize: [0, 0], iconAnchor: [0, 0],
@@ -337,8 +360,81 @@
     });
   }
 
-  /* ── 렌더 ── */
-  function render() {
+  /* ── 전국 개요: 팹을 원으로 찍고 오른쪽에 이름표·사진을 줄 맞춰 배치 (지시선 연결) ── */
+  let ovBox = null;
+  function ovOn() { return S.story === 'overview' && !S.pres && !S.world && !S.maker; }
+  function drawOverviewCallouts() {
+    const on = ovOn();
+    document.body.classList.toggle('ov-callout', on);
+    if (!ovBox) {
+      ovBox = document.createElement('div'); ovBox.id = 'ovCallouts'; ovBox.className = 'ov-callouts';
+      map.getContainer().appendChild(ovBox);
+      L.DomEvent.disableClickPropagation(ovBox); L.DomEvent.disableScrollPropagation(ovBox);
+      ovBox.addEventListener('click', (e) => { const t = e.target.closest('[data-ov]'); if (!t) return; e.stopPropagation(); select(t.dataset.ov, { fly: false }); }); /* 다시 그리면서 버튼이 빠져도 지도 클릭(선택 해제)으로 번지지 않게 */
+    }
+    ovBox.style.visibility = '';
+    if (!on) { ovBox.innerHTML = ''; return; }
+    const v = lastV || visible();
+    const size = map.getSize(), MR = map.getContainer().getBoundingClientRect();
+    const sp = $('storyPanel');
+    const panelL = sp && !sp.classList.contains('hidden') ? sp.getBoundingClientRect().left - MR.left : size.x;
+    const items = D.demand.filter((x) => v.has(x.id)).map((x) => ({ x, p: map.latLngToContainerPoint([x.lat, x.lng]) }));
+    if (!items.length) { ovBox.innerHTML = ''; return; }
+    const photos = window.KR_PHOTOS || {};
+    const PW = 150, PH = 84, GAPX = 110;
+    const lab = (x) => `${whoShort(x)} ${siteName(x)}`;
+    /* 1) 좌우 나누기: 서쪽 절반은 왼쪽, 동쪽 절반은 오른쪽 (같은 지역 공장도 좌우로 갈라짐) */
+    const byX = items.slice().sort((a, b) => a.p.x - b.p.x || a.p.y - b.p.y);
+    const nL = Math.floor(items.length / 2);
+    byX.forEach((it, i) => { it.side = i < nL ? 'L' : 'R'; it.rank = i; });
+    /* 2) 한 지역에 모인 공장: 원을 작은 고리 모양으로 벌리고, 왼쪽 행은 고리 왼쪽·오른쪽 행은 고리 오른쪽에서 출발 */
+    const CL = [];
+    items.forEach((it) => { const c = CL.find((k) => k.p.distanceTo(it.p) < 22); if (c) c.items.push(it); else CL.push({ p: it.p, items: [it] }); });
+    const order = (a, b) => a.p.y - b.p.y || a.rank - b.rank;
+    CL.forEach((c) => {
+      c.items.forEach((it) => { it.d = it.p; });
+      if (c.items.length < 2) return;
+      const r = 10 + 3 * c.items.length;
+      ['L', 'R'].forEach((sd) => {
+        const g = c.items.filter((it) => it.side === sd).sort(order);
+        g.forEach((it, i) => {
+          const t = g.length === 1 ? 0 : (i / (g.length - 1) - .5) * 1.4; /* 위→아래 순서 유지 */
+          const a = sd === 'L' ? Math.PI + t : -t;
+          it.d = L.point(c.p.x + r * Math.cos(a), c.p.y + r * Math.sin(a));
+        });
+      });
+      c.r = r;
+    });
+    /* 3) 각 쪽 행 배치: 출발점 높이 순서대로 같은 간격 */
+    const minX = Math.min(...items.map((i) => i.p.x)), maxX = Math.max(...items.map((i) => i.p.x));
+    const sides = { L: items.filter((i) => i.side === 'L'), R: items.filter((i) => i.side === 'R') };
+    let svg = '', html = '';
+    Object.entries(sides).forEach(([sd, arr]) => {
+      if (!arr.length) return;
+      arr.sort((a, b) => a.d.y - b.d.y || a.rank - b.rank);
+      const colW = Math.max(...arr.map((it) => textW(lab(it.x), 650, 14) + 44));
+      const edge = sd === 'R' ? maxX + GAPX : minX - GAPX; /* 이름표가 닿는 쪽 x */
+      const colMax = Math.max(colW, PW); /* 사진은 이름표 바로 아래 */
+      const showPh = arr.length <= 7 && (sd === 'R' ? edge + colMax < panelL - 10 : edge - colMax > 10);
+      const rh = showPh ? 134 : 64, total = arr.length * rh;
+      const cy = arr.reduce((s, i) => s + i.d.y, 0) / arr.length;
+      const top = Math.max(64, Math.min(cy - total / 2, size.y - total - 24));
+      arr.forEach((it, k) => {
+        const x = it.x, d = it.d, yc = top + k * rh + (showPh ? 17 : rh / 2), sel = S.selected === x.id;
+        const bend = sd === 'R' ? edge - 48 : edge + 48, end = sd === 'R' ? edge - 4 : edge + 4;
+        svg += `<polyline class="ov-line${sel ? ' sel' : ''}" style="--c:${whoColor(x)}" points="${d.x},${d.y} ${bend},${yc} ${end},${yc}"/>`;
+        const pos = sd === 'R' ? `left:${edge}px` : `right:${size.x - edge}px`;
+        html += `<button class="ov-label${sel ? ' sel' : ''}" data-ov="${x.id}" style="--c:${whoColor(x)};${pos};top:${yc - 15}px"><span class="label-key" style="--k:${whoColor(x)}"></span>${esc(lab(x))}</button>`;
+        const ph = photos[x.id];
+        if (showPh && ph) html += `<button class="ov-photo${sel ? ' sel' : ''}" data-ov="${x.id}" style="--c:${whoColor(x)};${pos};top:${yc + 21}px" title="${esc(x.name)} · ${esc(ph.kind)}"><img src="${ph.src}" alt="${esc(x.name)} ${esc(ph.kind)}"/></button>`;
+      });
+    });
+    items.forEach((it) => { svg += `<circle class="ov-dot${S.selected === it.x.id ? ' sel' : ''}" style="--c:${whoColor(it.x)}" data-ov="${it.x.id}" cx="${it.d.x}" cy="${it.d.y}" r="6"><title>${esc(it.x.name)}</title></circle>`; });
+    ovBox.innerHTML = `<svg class="ov-svg" width="${size.x}" height="${size.y}">${svg}</svg>${html}`;
+  }
+  map.on('movestart zoomstart', () => { if (ovBox && ovOn()) ovBox.style.visibility = 'hidden'; });
+
+  /* ── 렌더 ── */  function render() {
     const v = visible();
     const hi = highlight();
     const z = map.getZoom();
@@ -359,9 +455,12 @@
     placeLabels();
     drawFlows(v, hi);
     renderStats(v); renderSelection(v); renderList(v); renderDetail(); renderChipsState();
+    drawOverviewCallouts();
   }
 
+  let statsAll = false; /* 통계 숫자는 개요의 '팹만 보기'와 상관없이 실제 대상 기준 */
   function renderStats(v) {
+    if (S.story === 'overview') { statsAll = true; v = visible(); statsAll = false; }
     const dem = D.demand.filter((x) => v.has(x.id)).length;
     const sup = D.supply.filter((x) => v.has(x.id)).length;
     const lk = D.links.filter((l) => v.has(l.id));
@@ -490,6 +589,7 @@
     const rs = regionStoryOf(x.id);
     return `<div class="story-head"><div><div class="story-eyebrow">${isD ? 'SITE BRIEFING · 반도체 수요처' : 'SUPPLY SITE · 가스 공급 거점'}</div>
         <div class="story-title">${esc(who)}</div><div class="story-subtitle">${esc(siteName(x))}</div></div>
+        ${isD ? `<div class="sp-supchips"><div class="sp-supchips-t">가스 공급사</div>${[...new Set(ls.map((l) => l.supplier))].map((k) => `<span class="sp-supchip" style="--sc:${supColor(k)}">${esc(D.suppliers[k].name)}</span>`).join('') || `<span class="sp-supchip none">${esc(noLinkText(x))}</span>`}</div>` : ''}
         <button class="story-close" data-close-flow="1" aria-label="닫기">×</button></div>
       <div class="brief-actions">${S.story ? `<button class="brief-action" data-close-flow="1">← ${esc(STORIES[S.story].label)} 브리핑으로 돌아가기</button>` : ''}
         <button class="brief-action" data-fly="${x.id}">지도에서 위치 보기</button>${rs && S.story !== rs ? `<button class="brief-action" data-story="${rs}">${esc(STORIES[rs].label)} 권역 브리핑</button>` : ''}</div>
@@ -498,7 +598,7 @@
       <div class="sp-sec">${field('데이터 품질', `${evBadge(x.evidence)} ${EV_LABEL[x.evidence]} · 좌표: ${esc(x.coord_basis || '자료 미등록')}`)}
         ${x.notes ? field('비고', esc(x.notes)) : ''}
         <div class="sp-row"><a href="${esc(x.source)}" target="_blank" rel="noopener">출처 열기</a> <span class="sp-src-url">${esc((x.source || '').replace(/^https?:\/\//, '').slice(0, 60))}…</span></div></div>
-      ${linkBox}${checkBox}${nearBox}
+      ${linkBox}${isD && INTEL ? intelBox(INTEL.sites[x.id], '입찰·설비 동향') : ''}${checkBox}${nearBox}
       <span class="brief-source">기준일 ${esc(D.meta.asOf)} · 공개자료 기준 · 흐름선은 계약 관계 개념도이며 배관 경로가 아닙니다.</span>`;
   }
   function renderInfoCard() {
@@ -543,7 +643,7 @@
   function select(id, opts = {}) {
     S.selected = id;
     render();
-    showPhoto(id);
+    showPhoto(ovOn() ? null : id); /* 전국 개요는 오른쪽에 사진이 이미 있음 */
     if (!id) { map.closePopup(); return; }
     const x = byId[id];
     if (opts.fly === false) return;
@@ -614,7 +714,7 @@
     else if (d.cbBack) { clearMaker(); showTab('제조사 비교'); fitStory(); render(); }
     else if (d.cbBase) { showMakerBase(+d.cbBase); }
     else if (d.cbWbase) { const [wk, wi] = d.cbWbase.split('|'); showMakerBase(+wi, wk); }
-    else if (d.world) { showWorld(); }
+    else if (d.world) { showWorld(S.world); } /* 해외 생산거점 안에서 돌아오면 고른 제조사 유지 */
     else if (d.cbMakerBack && !S.maker) { showWorld(); }
     else if (d.cbMakerBack) { $('briefPane').innerHTML = cbMakerHtml(S.maker); $('storyPanel').scrollTop = 0; document.querySelectorAll('.cb-base.on').forEach((el) => el.classList.remove('on')); }
     else if (d.cbView) { cbFly(d.cbView === 'world'); }
@@ -670,7 +770,7 @@
   const noSupSites = () => planned().filter((x) => !linksOf(x.id).length);
   const STORIES = {
     overview: { label: '전국 개요', region: 'all', eyebrow: 'KOREA · SEMICONDUCTOR × INDUSTRIAL GAS', title: '한국 반도체 × 산업용가스 개요',
-      sub: '삼성전자·SK하이닉스 국내 팹과 산업용가스 공급사의 공급 관계 전체 그림.', sites: null,
+      sub: '삼성전자·SK하이닉스 국내 팹과 산업용가스 공급사의 공급 관계 전체 그림. 지도에서 팹을 누르면 공급사가 표시됩니다.', sites: null,
       headline: () => `반도체 수요처 ${D.demand.length}곳과 가스 공급 거점 ${D.supply.length}곳을 공개자료로 연결했습니다. 확인된 공급 흐름 ${D.links.length}건 중 회사 공식 발표는 ${D.links.filter((l) => l.evidence === 'FACT').length}건입니다.`,
       points: () => [['수도권 남부 ~ 청주 축에 수요 집중', '기흥·화성 → 평택 → 이천 → 용인 → 청주 벨트에 운영 팹과 신규 팹이 겹칩니다.'],
         ['캠퍼스별 멀티 벤더', '삼성 평택은 린데·에어프로덕츠·에어퍼스트, SK하이닉스 청주는 에어리퀴드·SK에어플러스가 나눠 공급합니다.'],
@@ -705,7 +805,7 @@
     sub: '사이트별 콜드박스 제조사와 제조사의 생산 거점. 제조사를 누르면 생산 거점을 지도에 표시합니다.', sites: null };
 
   /* ── 콜드박스 제조사 비교 ── */
-  const ROLE = { 제작: '제작 공장', 설계: '설계 거점' };
+  const ROLE = { 제작: '제작 공장', 설계: '설계 거점', '판매·지원': '판매·지원 거점' };
   const srcA = (u, t) => u ? `<a href="${esc(u)}" target="_blank" rel="noopener">${t || '출처'}</a>` : '<span class="missing">공개 출처 없음</span>';
   function cbFactList(arr) {
     return `<ul class="cb-facts">${arr.map(([t, e, u]) => `<li>${esc(t)} ${evBadge(e)} ${u ? srcA(u, '원문') : ''}</li>`).join('')}</ul>`;
@@ -770,6 +870,7 @@
         : '<div class="risk-item">공개자료 기준 국내 반도체 현장 사용 실적 없음</div>'}
       <div class="brief-headline">${esc(m.summary)}</div>
       <div class="story-section-title">주요 사실</div>${cbFactList(m.facts)}
+      ${INTEL ? intelBox(INTEL.makers[k], 'SK에어플러스와의 관계') : ''}
       <div class="story-section-title">생산 거점 ${m.bases.length}곳</div>
       ${m.bases.length ? m.bases.map((b, i) => `<button class="item-card" data-cb-base="${i}"><div class="item-head"><span class="item-name">${b.role === '제작' ? '■' : '□'} ${esc(b.name)} <small style="color:var(--muted)">${esc(b.country)}</small></span>${evBadge(b.evidence)}</div>
         <div class="item-sub">${ROLE[b.role]} · ${esc(b.text)}</div><div class="item-sub">${srcA(b.source, '출처 열기')} · <b class="cbd-more">공장 상세 보기 ›</b></div></button>`).join('')
@@ -819,6 +920,8 @@
     }).catch(() => {}).finally(() => { worldGeoLoading = false; });
   }
   function setWorld(on) {
+    document.body.classList.toggle('world-on', !!on && !!S.world); /* 해외 생산거점: 국내용 요약 숨김 */
+    if (on) map.removeLayer(ptLayer); else if (!map.hasLayer(ptLayer)) ptLayer.addTo(map);
     ensureWorldBase(on);
     map.setMinZoom(on ? 1.5 : 6);
     if (maskLayer) { if (on) map.removeLayer(maskLayer); else if (!document.body.classList.contains('no-tiles') && !S.sat) maskLayer.addTo(map); }
@@ -863,9 +966,9 @@
     const keys = worldKeys(); const all = keys.flatMap((k) => CB.makers[k].bases);
     const fab = all.filter((b) => b.role === '제작').length;
     return `<div class="brief-actions"><button class="brief-action" data-cb-back="1">← 제조사 비교로 돌아가기</button></div>
-      <div class="cb-head" style="--mk:#12284a"><b>해외 생산거점 지도</b><small>콜드박스 제조사 ${keys.length}곳 · 제작 공장 ${fab}곳 · 설계 거점 ${all.length - fab}곳</small></div>
+      <div class="cb-head" style="--mk:#12284a"><b>해외 생산거점 지도</b><small>콜드박스 제조사 ${keys.length}곳 · 제작 공장 ${fab}곳 · 설계 거점 ${all.filter((b) => b.role === '설계').length}곳${all.some((b) => b.role === '판매·지원') ? ' · 판매·지원 ' + all.filter((b) => b.role === '판매·지원').length + '곳' : ''}</small></div>
       <div class="brief-headline">린데·에어프로덕츠·에어리퀴드의 콜드박스는 독일·중국·미국 공장에서 만들어집니다. 닛폰산소는 일본 개발 거점만 공개돼 있고 제작 공장 위치는 미확인입니다. 거점을 누르면 공장 특성·생산 품목·생산 능력이 나옵니다.</div>
-      <div class="cbw-legend"><span><i class="fab"></i>제작 공장</span><span><i class="eng"></i>설계 거점</span></div>
+      <div class="cbw-legend"><span><i class="fab"></i>제작 공장</span><span><i class="eng"></i>설계·판매 거점</span></div>
       ${keys.map((k) => { const m = CB.makers[k]; return `<div class="story-section-title" style="color:${m.color}">${esc(m.name)} <small style="color:var(--muted)">${esc(m.hq)}</small></div>
         ${m.bases.map((b, i) => `<button class="item-card" data-cb-wbase="${k}|${i}"><div class="item-head"><span class="item-name">${b.role === '제작' ? '■' : '□'} ${esc(b.name)} <small style="color:var(--muted)">${esc(b.country)}</small></span>${evBadge(b.evidence)}</div>
           <div class="item-sub">${ROLE[b.role]} · ${esc(b.text)}</div><div class="item-sub"><b class="cbd-more">공장 상세 보기 ›</b></div></button>`).join('')}`; }).join('')}
@@ -877,6 +980,7 @@
     S.maker = null; S.world = true; S.selected = null;
     if (!keepPick) { S.wmakers = new Set(['linde_eng']); S.layers.demand = false; S.layers.supply = false; } /* 해외 생산거점: 제조사 기본값 린데 엔지니어링, 국내 레이어 끔 */
     document.querySelectorAll('.brief-tab').forEach((b) => b.classList.remove('active'));
+    showBasePhoto(null);
     $('briefPane').innerHTML = cbWorldHtml(); $('storyPanel').scrollTop = 0;
     setWorld(true); drawWorld(); render(); worldFly();
   }
@@ -893,14 +997,31 @@
       ${others ? `<div class="story-section-title">같은 제조사의 다른 거점</div><div class="sp-near">${others}</div>` : ''}
       <span class="brief-source">기준일 2026-12-09 · 회사 공식 자료·공공기관 자료 기준. 연간 콜드박스 생산 대수는 어느 회사도 공개하지 않아 "미확인"입니다. 좌표는 도시 단위 근사.</span>`;
   }
+  /* 해외 생산거점 대표 사진 카드 (국내 팹 사진 카드와 같은 자리) */
+  function showBasePhoto(key, title) {
+    let el = document.getElementById('photoCard');
+    const p = key && (window.KR_BASE_PHOTOS || {})[key];
+    if (!p) { if (el) el.hidden = true; return; }
+    if (!el) {
+      el = document.createElement('div'); el.id = 'photoCard'; el.className = 'photo-card';
+      map.getContainer().appendChild(el);
+      L.DomEvent.disableClickPropagation(el); L.DomEvent.disableScrollPropagation(el);
+      el.addEventListener('click', (e) => { if (e.target.closest('.pc-x')) el.hidden = true; });
+    }
+    el.innerHTML = `<button class="pc-x" type="button" aria-label="사진 닫기">×</button><div class="pc-title">${esc(title)}</div>`
+      + `<img src="${p.src}" alt="${esc(title)} ${esc(p.kind)}"/><div class="pc-meta">${evBadge(p.evidence)} ${esc(p.kind)} · <a href="${esc(p.url)}" target="_blank" rel="noopener">${esc(p.credit)}</a></div>`
+      + (p.note ? `<div class="pc-note">${esc(p.note)}</div>` : '');
+    el.hidden = false;
+  }
   function showMakerBase(i, k) {
     if (k) S.maker = k;
     const b = CB.makers[S.maker].bases[i]; if (!b) return;
+    showBasePhoto(S.maker + '|' + b.name, CB.makers[S.maker].name + ' · ' + b.name); /* 국내 팹처럼 지도 좌측 상단 */
     $('briefPane').innerHTML = cbBaseHtml(i); $('storyPanel').scrollTop = 0;
     document.querySelectorAll('.cb-base').forEach((el) => el.classList.toggle('on', el.dataset.k === S.maker && +el.dataset.i === i));
     map.flyToBounds(L.latLng(b.lat, b.lng).toBounds(300000), { paddingTopLeft: [60, 90], paddingBottomRight: [560, 60], maxZoom: 6, duration: .8 });
   }
-  function clearMaker() { if (S.world) { S.layers.demand = true; S.layers.supply = true; } /* 해외 생산거점에서 나오면 국내 레이어 다시 켬 */
+  function clearMaker() { showBasePhoto(null); if (S.world) { S.layers.demand = true; S.layers.supply = true; } /* 해외 생산거점에서 나오면 국내 레이어 다시 켬 */
     S.maker = null; S.world = false; cbLayer.clearLayers(); setWorld(false); }
 
   function storySupply(st) {
@@ -916,7 +1037,7 @@
     const ls = linksOf(x.id);
     const sup = ls.length ? [...new Set(ls.map((l) => D.suppliers[l.supplier].short))].join(' · ') : noLinkText(x);
     return `<button class="project-card" data-id="${x.id}"><b>${esc(x.name)}</b><span>${esc(x.process)}</span>
-      <span class="project-status">${esc(x.status)} · ${esc(x.timeline)}</span><span>가스 공급: ${esc(sup)} ${evBadge(x.evidence)}</span></button>`;
+      <span class="project-status">${esc(x.status)} · ${esc(x.timeline)}</span><span>가스 공급: ${esc(sup)} ${evBadge(x.evidence)}</span>${INTEL && INTEL.sites[x.id] ? `<span class="pc-intel">입찰 동향 · ${esc(INTEL.sites[x.id][0])}</span>` : ''}</button>`;
   }
   function semiTab() {
     return Object.entries(D.customers).sort(([a], [b]) => (a === 'skhynix' ? -1 : b === 'skhynix' ? 1 : 0)).map(([k, c]) => `<div class="story-section-title" style="color:${c.color}">● ${esc(c.name)}</div>
@@ -967,7 +1088,7 @@
     const noSup = sites.filter((x) => !linksOf(x.id).length);
     const srcs = [...new Set([...sites.map((x) => x.source), ...ls.map((l) => l.source)].filter(Boolean))];
     const idx = SLIDES.findIndex((s) => s.story === key);
-    return {
+    const tabs = {
       '핵심 요약': `<div class="brief-kpis">
           <div class="brief-kpi"><b>${sites.length}</b><span>반도체 수요처</span></div>
           <div class="brief-kpi"><b>${sup.length}</b><span>연계 공급 거점</span></div>
@@ -987,6 +1108,23 @@
         ${!noSup.length && !ls.some((l) => l.evidence !== 'FACT') ? '<div class="risk-item">이 권역의 공개 연계는 모두 회사 공식 발표로 확인되었습니다.</div>' : ''}
         <div class="story-section-title">출처</div>${srcs.map((u) => `<span class="brief-source">${srcLink(u)}</span>`).join('')}`
     };
+    if (key === 'pyeongtaek' && INTEL && INTEL.pyeongtaek) tabs['사내 자료 (2023)'] = ptIntelTab();
+    return tabs;
+  }
+  /* 평택 사내 자료 탭 (INTERNAL, 2023년 무렵) */
+  function ptIntelTab() {
+    const P = INTEL.pyeongtaek; const ul = (a) => `<ul class="pt-ul">${a.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>`;
+    return `<div class="sp-box sp-intel" style="margin-top:0"><div class="sp-box-t">2023년 무렵 사내 자료 ${evBadge('INTERNAL')}</div>
+        <div style="font-size:12.5px">공개자료(FACT)와 다른 부분이 있어 지도 연계선에는 반영하지 않고 이 탭에만 따로 둡니다.</div></div>
+      <div class="story-section-title">공개자료와 다른 점</div>${ul(P.diffs)}
+      <div class="story-section-title">팹별 공급사 점유율</div>
+      <table class="mx pt-table"><tr><th>Fab</th><th>공급사 · 점유율</th></tr>${P.share.map(([a, c]) => `<tr><td>${esc(a)}</td><td>${esc(c)}</td></tr>`).join('')}</table>${ul(P.shareNotes)}
+      <div class="story-section-title">평택 가스 단지 공급 물량 (추정)</div>
+      <table class="mx pt-table"><tr><th>구분</th>${P.volumeCols.map((c) => `<th>${esc(c)}</th>`).join('')}</tr>${P.volume.map((r) => `<tr><td>${esc(r[0])}</td>${r.slice(1).map((v) => `<td class="r">${esc(v)}</td>`).join('')}</tr>`).join('')}</table>${ul(P.volumeNotes)}
+      <div class="story-section-title">평택 가스 단지 (신규 부지)</div>${ul(P.zone.facts)}<div class="brief-source">위치: ${esc(P.zone.coord_basis)}</div>
+      <div class="story-section-title">P3·P4 공정 일정</div>
+      <table class="mx pt-table"><tr><th>Fab</th><th>Phase</th><th>제품</th><th>CAPA</th><th>마감착수</th><th>FFU T/O</th><th>Wafer Start</th></tr>${P.schedule.map((r) => `<tr>${r.map((v) => `<td>${esc(v)}</td>`).join('')}</tr>`).join('')}</table>${ul(P.scheduleNotes)}
+      <span class="brief-source">${esc(P.source)}</span>`;
   }
   let curTabs = null;
   function showTab(name) {
@@ -1009,7 +1147,11 @@
     }
     const b = storyBounds(st); const r = D.regions[st.region];
     if (b && st.sites.length <= 5) map.flyToBounds(b, { paddingTopLeft: [250, 110], paddingBottomRight: [540, 90], maxZoom: r.zoom, duration: .8 });
-    else if (S.story === 'overview' && byId.S3) { /* 전국 개요: 삼성 평택캠퍼스를 브리핑 패널 왼쪽 화면 가운데에 */
+    else if (S.story === 'overview') { /* 전국 개요: 남한 전체를 가운데에, 이름표·사진은 좌우로 */
+      const pr = storyPanel.classList.contains('hidden') ? 0 : 450;
+      map.flyToBounds([[34.45, 126.1], [38.3, 129.5]], { paddingTopLeft: [30, 60], paddingBottomRight: [pr, 30], duration: .8 }); /* 남한을 패널 왼쪽 빈 공간 가운데에 */
+    }
+    else if (false && S.story === 'overview' && byId.S3) { /* 전국 개요: 삼성 평택캠퍼스를 브리핑 패널 왼쪽 화면 가운데에 */
       const z = 10, pad = storyPanel.classList.contains('hidden') ? 0 : 270;
       map.flyTo(map.unproject(map.project([byId.S3.lat, byId.S3.lng], z).add([pad, 0]), z), z, { duration: .8 });
     }
@@ -1020,7 +1162,8 @@
     const st = STORIES[key];
     if ((S.maker || S.world) && !keepMaker) clearMaker();
     S.story = key; S.selected = null; map.closePopup();
-    if (key === 'overview') S.suppliers.clear(); /* 전국 개요: 모든 공급사 */
+    if (key === 'overview') { S.suppliers.clear(); S.customer = 'skhynix'; S.ovCust = true; } /* 전국 개요: 모든 공급사 · 고객 SK하이닉스 고정 */
+    else if (S.ovCust) { S.customer = 'all'; S.ovCust = false; }
     curTabs = storyTabs(key);
     const names = Object.keys(curTabs);
     $('storyPanel').innerHTML = `<div class="story-head"><div><div class="story-eyebrow">${esc(st.eyebrow)} · 기준일 ${esc(D.meta.asOf)}</div>
@@ -1035,6 +1178,7 @@
   function closeStory(silent) {
     const hadMaker = !!S.maker || !!S.world;
     if (hadMaker) clearMaker();
+    if (S.ovCust) { S.customer = 'all'; S.ovCust = false; }
     S.story = null; $('storyPanel').classList.add('hidden'); storyLayer.clearLayers(); storyRects = [];
     if (hadMaker && !silent) map.flyToBounds(allBounds(), { duration: .8 });
     if (!silent) render();
@@ -1244,9 +1388,10 @@
   buildChips(); buildStoryBar();
   map.on('zoomend', () => { updateZoomClass(); render(); });
   /* 이동이 끝날 때마다 화면 기준으로 레이블·카드 자리를 다시 잡는다 */
-  map.on('moveend', () => { if (S.story) drawStoryCards(); else placeLabels(); });
+  map.on('moveend', () => { if (S.story) drawStoryCards(); else placeLabels(); drawOverviewCallouts(); });
   updateZoomClass();
   render();
+  openStory('overview'); /* 첫 화면: 전국 개요 */
   /* 보고 화면(report.js)에서 지도를 다루기 위한 연결 */
   window.KRMAP = {
     resize: () => { map.invalidateSize(); render(); },

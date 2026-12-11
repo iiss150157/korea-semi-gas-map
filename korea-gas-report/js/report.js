@@ -284,9 +284,17 @@
 
   const PAGES = { 2: global, 3: domestic, 4: skairplus, 5: proposal };
   let cur = 1;
+  /* 상단 탭: 기본은 1 시장 지도만, 화살표로 2~5 펼치기 */
+  function setStepsOpen(on) {
+    const list = $('stepsList'), btn = $('stepsMore'); if (!list || !btn) return;
+    list.classList.toggle('open', on); btn.setAttribute('aria-expanded', on ? 'true' : 'false');
+    btn.title = on ? '접기' : '펼치기'; btn.setAttribute('aria-label', btn.title);
+  }
+  document.addEventListener('click', (e) => { if (e.target.closest('#stepsMore')) setStepsOpen(!$('stepsList').classList.contains('open')); });
   function go(n, opts = {}) {
     n = Math.min(5, Math.max(1, +n || 1)); cur = n;
     document.querySelectorAll('.step-btn').forEach((b) => b.classList.toggle('active', +b.dataset.step === n));
+    if (n > 1) setStepsOpen(true); /* 2~5단계로 가면 탭 펼침 */
     const rep = $('report');
     if (n === 1) {
       rep.classList.add('hidden'); document.body.classList.remove('report-on');
