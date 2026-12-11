@@ -6,6 +6,12 @@
       "runtimeExecutable": "powershell",
       "runtimeArgs": ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "C:\\Users\\00391\\AppData\\Local\\Temp\\claude\\s\\834223620425\\scratchpad\\serve.ps1", "-Root", "C:\\Users\\00391\\Desktop\\웹구축\\korea-semi-gas-map", "-Port", "8765"],
       "port": 8765
+    },
+    {
+      "name": "korea-gas-report",
+      "runtimeExecutable": "powershell",
+      "runtimeArgs": ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "C:\\Users\\00391\\Desktop\\웹구축\\korea-gas-report\\serve.ps1", "-Port", "8766", "-NoBrowser"],
+      "port": 8766
     }
   ]
 }

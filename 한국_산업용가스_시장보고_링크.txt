@@ -1,0 +1,15 @@
+한국 산업용가스 시장 보고 — 링크 모음 (2026-12-11 저장)
+
+1) 공유 페이지 (claude.ai, 현재 본인만 보기)
+   https://claude.ai/artifact/MCjj7VFfud8FhqKMp2sibV
+   - 다른 사람이 보려면 페이지 위쪽 '공유(Share)'에서 범위를 설정해야 함
+   - 최신 버전: 1796954390-0c82
+
+2) 단일 HTML 파일 (메일·메신저로 보내는 용도, 약 1.9MB)
+   C:\Users\00391\Desktop\웹구축\한국_산업용가스_시장보고.html
+   사본: C:\Users\00391\Desktop\웹구축\저장본_2026-12-09\한국_산업용가스_시장보고.html
+
+3) 웹 원본 폴더
+   C:\Users\00391\Desktop\웹구축\korea-gas-report\
+
+※ 사내 자료(INTERNAL: 구매전략·평택 사내 자료·사내 시장보고서) 포함 — 회사 관계자 외 공유 금지
